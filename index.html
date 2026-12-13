@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Test – podvojné účtovníctvo</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Účtovníctvo">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1f4e79">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{--acc:#1f4e79;--ink:#1d2430;--mut:#5b6573;--line:#d5dae2;--bg:#f3f5f8;--ok:#1f7a43;--okbg:#e3f4e9;--bad:#b42318;--badbg:#fdeceb;--a:#1f6fb5;--p:#c2541a}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:-apple-system,"Segoe UI",Roboto,"Source Sans 3",Arial,sans-serif;color:var(--ink);background:var(--bg);font-size:16px;line-height:1.45;-webkit-tap-highlight-color:transparent;padding-bottom:env(safe-area-inset-bottom)}
+header{background:var(--acc);color:#fff;padding:calc(14px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) 14px calc(20px + env(safe-area-inset-left));display:flex;align-items:center;gap:16px;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+header h1{font-size:20px;margin:0;flex:1}
+header .score{font-weight:700;background:rgba(255,255,255,.15);padding:6px 12px;border-radius:6px}
+.wrap{max-width:860px;margin:0 auto;padding:20px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:10px;padding:20px 22px;margin-bottom:16px}
+h2{font-size:18px;color:var(--acc);margin:0 0 12px}
+.topics{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px 14px;margin:8px 0 14px}
+.topics label{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
+.topics small{color:var(--mut)}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:10px 0}
+select,input[type=text]{font:inherit;padding:7px 10px;border:1px solid #aab3c0;border-radius:6px}
+button{font:inherit;font-weight:600;border:0;border-radius:6px;padding:9px 16px;cursor:pointer;background:var(--acc);color:#fff}
+button.sec{background:#e6ebf2;color:var(--acc)}
+button:disabled{opacity:.45;cursor:default}
+.progress{height:6px;background:#e3e7ec;border-radius:3px;overflow:hidden;margin-bottom:14px}
+.progress div{height:100%;background:var(--acc);width:0}
+.qhead{display:flex;justify-content:space-between;color:var(--mut);font-size:14px;margin-bottom:8px}
+.tag{display:inline-block;background:#e6ebf2;color:var(--acc);font-weight:600;font-size:12.5px;padding:2px 8px;border-radius:4px}
+.q{font-size:18px;font-weight:600;margin:4px 0 14px}
+.opts label{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+.opts label:hover{background:#f7f9fc}
+.opts label.ok{border-color:var(--ok);background:var(--okbg)}
+.opts label.bad{border-color:var(--bad);background:var(--badbg)}
+.opts input{margin-top:4px}
+.pk{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:700;flex-wrap:wrap}
+.pk input{width:150px;font-size:18px;text-align:center}
+.pk .lbl{font-size:13px;color:var(--mut);font-weight:600;display:block;text-align:center}
+.hint{color:var(--mut);font-size:13.5px;margin-top:8px}
+.fb{margin-top:14px;border-radius:8px;padding:12px 14px;display:none}
+.fb.ok{display:block;background:var(--okbg);border-left:4px solid var(--ok)}
+.fb.bad{display:block;background:var(--badbg);border-left:4px solid var(--bad)}
+.fb b.v{display:block;margin-bottom:4px}
+.nav{display:flex;gap:10px;justify-content:space-between;margin-top:16px;flex-wrap:wrap}
+.res-big{font-size:42px;font-weight:800;color:var(--acc);margin:4px 0}
+.mist{border-top:1px solid var(--line);padding:10px 0}
+.mist .c{color:var(--ok);font-weight:700}
+.mist .y{color:var(--bad)}
+table.st{border-collapse:collapse;width:100%;margin:8px 0 14px;font-size:14.5px}
+table.st td,table.st th{border-bottom:1px solid var(--line);padding:5px 8px;text-align:left}
+table.st td.r{text-align:right}
+.hidden{display:none}
+kbd{background:#eef1f5;border:1px solid #ccd3dc;border-radius:4px;padding:0 5px;font-size:13px}
+@media (max-width:440px){.wrap{padding:14px 12px}.panel{padding:16px}.pk input{width:118px}}
+@media print{header,.nav,button{display:none}.panel{border:0}}
+</style>
+</head>
+<body>
+<header><h1>Test – podvojné účtovníctvo</h1><span class="score" id="hscore">—</span></header>
+<div class="wrap">
+
+<!-- ŠTART -->
+<div id="start" class="panel">
+  <h2>Nastavenie testu</h2>
+  <p>Otázky zodpovedajú 15 kartám A5. Typy otázok: výber odpovede, <b>predkontácia</b> (napíšte čísla účtov MD a D) a <b>výpočet</b>.</p>
+  <div class="row"><button class="sec" onclick="allTopics(true)">Označiť všetko</button><button class="sec" onclick="allTopics(false)">Zrušiť všetko</button></div>
+  <div class="topics" id="topics"></div>
+  <div class="row">
+    <label>Počet otázok: <select id="cnt"><option value="10">10</option><option value="20" selected>20</option><option value="40">40</option><option value="0">všetky</option></select></label>
+    <label><input type="checkbox" id="shuf" checked> zamiešať poradie</label>
+  </div>
+  <div class="row"><button onclick="startTest()">Spustiť test</button><button class="sec hidden" id="btnMist" onclick="startMistakes()">Precvičiť moje chyby (<span id="nMist">0</span>)</button></div>
+  <p class="hint">Predkontácia: pri zloženom zápise oddeľte účty znamienkom + (napr. <kbd>112+343</kbd>). Na poradí nezáleží. Pri výpočtoch píšte len číslo (desatinná čiarka alebo bodka). <kbd>Enter</kbd> = skontrolovať / ďalej.</p>
+</div>
+
+<!-- OTÁZKA -->
+<div id="quiz" class="panel hidden">
+  <div class="progress"><div id="bar"></div></div>
+  <div class="qhead"><span id="qno"></span><span class="tag" id="qtag"></span></div>
+  <div class="q" id="qtext"></div>
+  <div id="qbody"></div>
+  <div class="fb" id="fb"></div>
+  <div class="nav">
+    <button class="sec" onclick="finish()">Ukončiť test</button>
+    <span><button id="btnCheck" onclick="check()">Skontrolovať</button> <button id="btnNext" class="hidden" onclick="next()">Ďalej →</button></span>
+  </div>
+</div>
+
+<!-- VÝSLEDOK -->
+<div id="result" class="panel hidden">
+  <h2>Výsledok</h2>
+  <div class="res-big" id="rbig"></div>
+  <div id="rtext"></div>
+  <table class="st" id="rtab"></table>
+  <div class="row"><button onclick="restart()">Nový test</button><button class="sec" id="btnRetry" onclick="retryWrong()">Zopakovať chybné otázky</button><button class="sec" onclick="window.print()">Vytlačiť výsledok</button></div>
+  <div id="rmist"></div>
+</div>
+
+</div>
+<script>
+const TOPICS = {
+ 1:"Základy, doklady, zákonné požiadavky",
+ 2:"Kedy MD, kedy D",
+ 3:"Rámcová účtová osnova",
+ 4:"4 typy súvahových zmien",
+ 5:"Šibeničky – súvahové prípady",
+ 7:"Náklady a výnosy",
+ 8:"Predkontácia a zložený zápis",
+ 9:"Účtovný cyklus (701, 702, 710)",
+ 10:"DPH",
+ 11:"Mzdy",
+ 12:"Zásoby",
+ 13:"Dlhodobý majetok",
+ 14:"Bežné prípady z praxe"
+};
+const CARDS = {5:"karty 5–6"};
+// t: mc = výber, pk = predkontácia, num = výpočet
+const Q = [
+// --- 1
+{c:1,t:"mc",q:"Čo vyjadruje bilančná rovnica?",o:["Aktíva = Pasíva","Náklady = Výnosy","Majetok = Záväzky","Výnosy − Náklady = Aktíva"],a:0,e:"Aktíva (majetok) sa vždy rovnajú pasívam (zdrojom krytia: vlastné imanie + záväzky)."},
+{c:1,t:"mc",q:"Čo znamená podvojnosť?",o:["Každý prípad sa zapíše na dva účty – na jeden na MD, na druhý na D v rovnakej sume","Každý doklad sa vyhotovuje dvakrát","Účtuje sa do denníka aj do pokladničnej knihy","Každý prípad podpisujú dve osoby"],a:0,e:"Podvojnosť = zápis na dva účty v rovnakej sume. Preto súčet MD = súčet D."},
+{c:1,t:"mc",q:"Firma platí v hotovosti z pokladnice za materiál. Aký doklad sa vystaví?",o:["Výdavkový pokladničný doklad (VPD)","Príjmový pokladničný doklad (PPD)","Bankový výpis (BV)","Faktúra vystavená (FV)"],a:0,e:"Peniaze z pokladnice odchádzajú → VPD. PPD je pre peniaze, ktoré do pokladnice prichádzajú."},
+{c:1,t:"mc",q:"Ktorým dokladom sa účtujú odpisy, mzdy a uzávierkové zápisy?",o:["Interný doklad (ID)","Príjemka","Faktúra prijatá","PPD"],a:0,e:"Interné operácie (odpisy, mzdy, zúčtovania, opravy) sa účtujú interným dokladom."},
+{c:1,t:"mc",q:"Ktorá vlastnosť NIE JE medzi piatimi znakmi účtovníctva podľa § 8 zákona o účtovníctve?",o:["Ziskovosť","Správnosť","Preukázateľnosť","Trvalosť"],a:0,e:"§ 8: správnosť, úplnosť, preukázateľnosť, zrozumiteľnosť, trvalosť."},
+{c:1,t:"mc",q:"Znak „preukázateľnosť“ znamená, že…",o:["každý účtovný prípad je doložený riadnym dokladom a overený inventarizáciou","sú zaúčtované všetky prípady obdobia","záznamy sa dajú prečítať počas celej archivácie","informácia sa dá porovnať medzi rokmi"],a:0,e:"Preukázateľnosť = doklad + inventarizácia. Úplnosť = všetky prípady. Trvalosť = čitateľnosť počas archivácie."},
+{c:1,t:"mc",q:"Ktorá kvalitatívna charakteristika hovorí, že informácia stráca hodnotu, ak príde neskoro?",o:["Včasnosť","Relevantnosť","Porovnateľnosť","Spoľahlivosť"],a:0,e:"Včasnosť – oneskorená informácia je pre rozhodovanie málo užitočná."},
+{c:1,t:"mc",q:"Ktorá charakteristika uprednostňuje ekonomickú podstatu transakcie pred jej právnou formou?",o:["Spoľahlivosť (verné zobrazenie)","Včasnosť","Zrozumiteľnosť","Úplnosť"],a:0,e:"Spoľahlivosť: údaje bez významných chýb, neutrálne, opatrné, podstata pred formou."},
+// --- 2
+{c:2,t:"mc",q:"Na ktorú stranu sa účtuje prírastok na PASÍVNOM účte?",o:["Dal (D)","Má dať (MD)","Na obe strany","Na pasívny účet sa prírastok neúčtuje"],a:0,e:"Pasívne účty: ZS a prírastky na D, úbytky na MD."},
+{c:2,t:"mc",q:"Na ktorej strane je začiatočný stav AKTÍVNEHO účtu?",o:["Má dať (MD)","Dal (D)","Aktívne účty nemajú ZS","Závisí od triedy"],a:0,e:"Aktívne účty: ZS a prírastky na MD, úbytky na D."},
+{c:2,t:"mc",q:"Majú výsledkové účty (triedy 5 a 6) začiatočný stav?",o:["Nie, začínajú každý rok od nuly","Áno, preberajú KZ z minulého roka","Iba výnosové účty","Iba nákladové účty"],a:0,e:"Výsledkové účty nemajú ZS a na konci roka sa uzatvárajú na 710."},
+{c:2,t:"mc",q:"Na ktorý účet sa na konci roka uzatvárajú náklady a výnosy?",o:["710 – Účet ziskov a strát","702 – Konečný účet súvahový","701 – Začiatočný účet súvahový","431 – VH v schvaľovaní"],a:0,e:"Výsledkové účty → 710, súvahové účty → 702."},
+{c:2,t:"mc",q:"Na ktorej strane sa účtujú náklady?",o:["Má dať (MD)","Dal (D)","Podľa toho, či je to aktívum","Na strane, kde je ZS"],a:0,e:"Náklady (trieda 5) na MD, výnosy (trieda 6) na D."},
+{c:2,t:"num",q:"Aktívny účet: ZS 5 000 €, prírastky 2 000 €, úbytky 3 500 €. Aký je konečný zostatok (€)?",a:3500,e:"KZ = ZS + prírastky − úbytky = 5 000 + 2 000 − 3 500 = 3 500 € (na strane MD)."},
+{c:2,t:"num",q:"Pasívny účet 321: ZS 2 000 €, nové faktúry 1 000 €, úhrady 1 500 €. Konečný zostatok (€)?",a:1500,e:"KZ = 2 000 + 1 000 − 1 500 = 1 500 € (na strane D)."},
+{c:2,t:"mc",q:"Účet 082 – Oprávky k SHV je v triede 0. Ako sa správa?",o:["Pasívne – prírastok na D","Aktívne – prírastok na MD","Ako náklad","Ako výnos"],a:0,e:"Oprávky majú pasívny charakter – znižujú hodnotu majetku, prírastok na D."},
+// --- 3
+{c:3,t:"mc",q:"Kto na Slovensku stanovuje rámcovú účtovú osnovu?",o:["Ministerstvo financií SR","Finančná správa","Národná banka Slovenska","Každá firma sama"],a:0,e:"Opatrenie MF SR č. 23054/2002-92."},
+{c:3,t:"mc",q:"Účtová trieda 3 obsahuje…",o:["zúčtovacie vzťahy (pohľadávky a záväzky)","zásoby","finančné účty","kapitálové účty"],a:0,e:"0 DM, 1 zásoby, 2 finančné účty, 3 zúčtovacie vzťahy, 4 kapitálové účty a dlhodobé záväzky."},
+{c:3,t:"mc",q:"Na čo slúžia triedy 8 a 9?",o:["Vnútropodnikové účtovníctvo – obsah si určuje podnik","Podsúvahová evidencia","Uzávierkové účty","Dlhodobé záväzky"],a:0,e:"Triedy 8 a 9 si firma určuje sama (napr. náklady po strediskách)."},
+{c:3,t:"mc",q:"Ktorý účet je Dodávatelia?",o:["321","311","331","221"],a:0,e:"311 Odberatelia (A), 321 Dodávatelia (P), 331 Zamestnanci (P), 221 Bankové účty (A)."},
+{c:3,t:"mc",q:"Ktorý účet je Pokladnica?",o:["211","221","213","261"],a:0,e:"211 Pokladnica, 213 Ceniny, 221 Bankové účty, 261 Peniaze na ceste."},
+{c:3,t:"mc",q:"Aký charakter má účet 343 – DPH?",o:["Premenlivý zostatok (raz aktívny, raz pasívny)","Vždy aktívny","Vždy pasívny","Nákladový"],a:0,e:"Zostatok na D = daňová povinnosť, zostatok na MD = nadmerný odpočet."},
+{c:3,t:"mc",q:"Účet 604 je…",o:["Tržby za tovar","Tržby za vlastné výrobky","Tržby z predaja služieb","Predaný tovar"],a:0,e:"601 výrobky, 602 služby, 604 tovar. 504 = Predaný tovar (náklad)."},
+{c:3,t:"mc",q:"Kontokorent je…",o:["bankový účet 221, ktorý môže mať aj záporný (pasívny) zostatok","samostatný pasívny účet v triede 4","druh pokladnice","účet 231 – Krátkodobé bankové úvery"],a:0,e:"Kontokorent nie je samostatný účet – je to 221 so záporným zostatkom."},
+// --- 4
+{c:4,t:"mc",q:"Výber hotovosti z banky do pokladnice – aký typ súvahovej zmeny?",o:["+A / −A","+P / −P","+A / +P","−A / −P"],a:0,e:"Rastie pokladnica (A), klesá banka (A). Súčet súvahy sa nemení."},
+{c:4,t:"mc",q:"Nákup tovaru na faktúru – aký typ súvahovej zmeny?",o:["+A / +P","+A / −A","−A / −P","+P / −P"],a:0,e:"Rastie tovar (A) aj záväzok voči dodávateľovi (P). Súvaha rastie."},
+{c:4,t:"mc",q:"Úhrada faktúry dodávateľovi z bankového účtu – aký typ?",o:["−A / −P","+A / −A","+P / −P","+A / +P"],a:0,e:"Klesá banka (A) aj záväzok (P). Súvaha klesá."},
+{c:4,t:"mc",q:"Prídel zo zisku do zákonného rezervného fondu – aký typ?",o:["+P / −P","+A / +P","−A / −P","+A / −A"],a:0,e:"Klesá nerozdelený zisk (P), rastie rezervný fond (P)."},
+{c:4,t:"mc",q:"Pri ktorom type súvahovej zmeny súčet súvahy RASTIE?",o:["+A / +P","+A / −A","+P / −P","−A / −P"],a:0,e:"Typ 3 – prírastok na oboch stranách. Typ 4 súvahu znižuje, typy 1 a 2 ju nemenia."},
+{c:4,t:"pk",q:"Prijatie dlhodobého bankového úveru na bežný účet (10 000 €).",md:["221"],d:["461"],e:"221 Bankové účty (+A) / 461 Bankové úvery (+P)."},
+{c:4,t:"pk",q:"Vklad osobného auta spoločníkom do základného imania (8 000 €).",md:["022"],d:["411"],e:"022 Samostatné hnuteľné veci (+A) / 411 Základné imanie (+P)."},
+{c:4,t:"pk",q:"Zrážka preddavku na daň z príjmov zo mzdy zamestnanca (150 €).",md:["331"],d:["342"],e:"331 Zamestnanci (−P) / 342 Ostatné priame dane (+P)."},
+// --- 5 (šibeničky)
+{c:5,t:"pk",q:"Výber peňazí z bankového účtu do pokladnice (500 €).",md:["211"],d:["221"],e:"Pokladnica rastie (MD), banka klesá (D)."},
+{c:5,t:"pk",q:"Nákup materiálu na sklad v hotovosti (200 €, bez DPH).",md:["112"],d:["211"],e:"112 Materiál na sklade / 211 Pokladnica."},
+{c:5,t:"pk",q:"Odberateľ uhradil faktúru na bankový účet (1 200 €).",md:["221"],d:["311"],e:"Banka rastie (MD), pohľadávka voči odberateľovi zaniká (D)."},
+{c:5,t:"pk",q:"Úhrada faktúry dodávateľovi priamo z krátkodobého bankového úveru (3 000 €).",md:["321"],d:["231"],e:"Záväzok voči dodávateľovi klesá (MD), úver rastie (D)."},
+{c:5,t:"pk",q:"Prídel zo zisku minulého roka do zákonného rezervného fondu (800 €).",md:["428"],d:["421"],e:"428 Nerozdelený zisk / 421 Zákonný rezervný fond."},
+{c:5,t:"pk",q:"Nákup tovaru na faktúru (1 500 €, bez DPH).",md:["132"],d:["321"],e:"132 Tovar na sklade / 321 Dodávatelia."},
+{c:5,t:"pk",q:"Úhrada faktúry dodávateľovi z bankového účtu (1 500 €).",md:["321"],d:["221"],e:"321 Dodávatelia / 221 Bankové účty."},
+{c:5,t:"pk",q:"Výplata čistej mzdy v hotovosti z pokladnice (900 €).",md:["331"],d:["211"],e:"331 Zamestnanci / 211 Pokladnica."},
+{c:5,t:"pk",q:"Splátka istiny krátkodobého bankového úveru z bežného účtu (1 000 €).",md:["231"],d:["221"],e:"231 Krátkodobé bankové úvery / 221 Bankové účty."},
+{c:5,t:"mc",q:"Na ktorej strane šibeničky pasívneho účtu stojí začiatočný stav?",o:["Vpravo (D)","Vľavo (MD)","Nad čiarou","Pasívny účet nemá ZS"],a:0,e:"Pasívny účet: ZS vpravo. Aktívny účet: ZS vľavo."},
+// --- 7
+{c:7,t:"pk",q:"Spotreba materiálu vydaného zo skladu do spotreby (300 €).",md:["501"],d:["112"],e:"501 Spotreba materiálu (N) / 112 Materiál na sklade (A)."},
+{c:7,t:"pk",q:"Došla faktúra za elektrickú energiu (450 €, bez DPH).",md:["502"],d:["321"],e:"502 Spotreba energie / 321 Dodávatelia."},
+{c:7,t:"pk",q:"Priznanie hrubých miezd podľa zúčtovacej listiny (2 500 €).",md:["521"],d:["331"],e:"521 Mzdové náklady / 331 Zamestnanci."},
+{c:7,t:"pk",q:"Mesačné odpisy dlhodobého hmotného majetku (600 €).",md:["551"],d:["082"],e:"551 Odpisy DNM a DHM / 082 Oprávky k SHV."},
+{c:7,t:"pk",q:"Vystavená faktúra za predaný tovar (1 800 €, bez DPH).",md:["311"],d:["604"],e:"311 Odberatelia / 604 Tržby za tovar."},
+{c:7,t:"pk",q:"Tržba za služby v hotovosti do pokladnice (250 €, bez DPH).",md:["211"],d:["602"],e:"211 Pokladnica / 602 Tržby z predaja služieb."},
+{c:7,t:"pk",q:"Vystavená faktúra za predané vlastné výrobky (3 200 €, bez DPH).",md:["311"],d:["601"],e:"311 Odberatelia / 601 Tržby za vlastné výrobky."},
+{c:7,t:"pk",q:"Pripísané kreditné úroky na bankovom účte (15 €).",md:["221"],d:["662"],e:"221 Bankové účty / 662 Úroky (výnos)."},
+{c:7,t:"pk",q:"Vyskladnenie predaného tovaru v obstarávacej cene (1 500 €).",md:["504"],d:["132"],e:"504 Predaný tovar / 132 Tovar na sklade. Tržba sa účtuje zvlášť (311 / 604)."},
+{c:7,t:"num",q:"Tovar kúpený za 1 500 € sa predal za 1 800 € (bez DPH). Aká je obchodná marža (€)?",a:300,e:"604 − 504 = 1 800 − 1 500 = 300 €."},
+// --- 8
+{c:8,t:"mc",q:"Ako sa zapisuje predkontácia?",o:["MD / D – vľavo účet so sumou na MD, vpravo účet so sumou na D","D / MD","Najprv aktívny, potom pasívny účet","Najprv nižšie číslo účtu"],a:0,e:"Napr. 112 / 211 – 200 € = Má dať 112, Dal 211."},
+{c:8,t:"pk",q:"Došla faktúra za energiu: základ 400 €, DPH 23 % 92 €, spolu 492 €. (Zložený zápis.)",md:["502","343"],d:["321"],e:"502 (400) + 343 (92) / 321 (492). Kontrola: 400 + 92 = 492."},
+{c:8,t:"mc",q:"Čo musí platiť pri zloženom účtovnom zápise?",o:["Súčet súm na MD = súčet súm na D","Na každej strane musí byť práve jeden účet","Na MD môžu byť len nákladové účty","DPH je vždy na strane D"],a:0,e:"Rovnosť MD = D platí vždy, aj keď sa hýbu 3 a viac účtov."},
+// --- 9
+{c:9,t:"mc",q:"V akom poradí sa zapisujú prípady v účtovnom denníku?",o:["Chronologicky (podľa dátumu)","Podľa čísel účtov","Podľa súm","Podľa druhu dokladu"],a:0,e:"Denník = chronologicky, hlavná kniha = systematicky (podľa účtov)."},
+{c:9,t:"mc",q:"Ako sa k 1. 1. otvára AKTÍVNY účet?",o:["účet A / 701","701 / účet A","účet A / 702","710 / účet A"],a:0,e:"Aktíva: účet / 701. Pasíva: 701 / účet."},
+{c:9,t:"mc",q:"Ako sa na konci roka uzatvára výnosový účet (napr. 602)?",o:["602 / 710","710 / 602","602 / 702","702 / 602"],a:0,e:"Výnosy: 6xx / 710. Náklady: 710 / 5xx."},
+{c:9,t:"mc",q:"Firma dosiahla zisk. Ako sa prevedie z 710 na 702?",o:["710 / 702","702 / 710","710 / 431","431 / 710"],a:0,e:"Zisk: 710 / 702. Strata: 702 / 710."},
+{c:9,t:"mc",q:"Čo je analytický účet?",o:["Podrobnejšie členenie syntetického účtu, ktoré si firma určí sama","Účet z triedy 8 alebo 9","Iný názov pre hlavnú knihu","Účet, ktorý sa neuzatvára"],a:0,e:"Napr. 221.100 VÚB, 221.200 Tatra banka. Súčet analytických účtov = syntetický účet."},
+{c:9,t:"mc",q:"Čo kontroluje obratová predvaha?",o:["Že súčet všetkých obratov MD = súčet všetkých obratov D","Že firma má zisk","Že pokladnica nie je v mínuse","Že sú zaplatené všetky faktúry"],a:0,e:"Pri správnom podvojnom účtovaní sa obraty MD a D musia rovnať."},
+{c:9,t:"num",q:"Výnosy za rok 2 500 €, náklady 1 800 €. Výsledok hospodárenia (€)? (Zisk kladne, stratu záporne.)",a:700,e:"VH = výnosy − náklady = 700 € zisk → 710 / 702."},
+{c:9,t:"mc",q:"Na ktorý účet sa v novom roku otvorí výsledok hospodárenia minulého roka?",o:["431 – Výsledok hospodárenia v schvaľovaní","710","428 priamo","411"],a:0,e:"Po schválení sa VH z 431 rozdelí (napr. 431 / 421, 431 / 428)."},
+// --- 10
+{c:10,t:"mc",q:"Aká je základná sadzba DPH na Slovensku v roku 2026?",o:["23 %","20 %","19 %","21 %"],a:0,e:"Základná 23 %, znížené 19 % a 5 %."},
+{c:10,t:"mc",q:"DPH z prijatej faktúry (vstup) sa účtuje na 343 na stranu…",o:["MD – nárok na odpočet","D – daňová povinnosť","Neúčtuje sa","Na 321"],a:0,e:"Vstup = MD 343, výstup = D 343."},
+{c:10,t:"pk",q:"Prijatá faktúra za materiál na sklad: 1 000 € + DPH 230 € = 1 230 €.",md:["112","343"],d:["321"],e:"112 (1 000) + 343 (230) / 321 (1 230)."},
+{c:10,t:"pk",q:"Vystavená faktúra za vlastné výrobky: 2 000 € + DPH 460 € = 2 460 €.",md:["311"],d:["601","343"],e:"311 (2 460) / 601 (2 000) + 343 (460)."},
+{c:10,t:"pk",q:"Tržba za tovar v hotovosti: 500 € + DPH 115 € = 615 €.",md:["211"],d:["604","343"],e:"211 (615) / 604 (500) + 343 (115)."},
+{c:10,t:"num",q:"DPH na výstupe za mesiac 575 €, na vstupe 345 €. Koľko € treba zaplatiť daňovému úradu?",a:230,e:"575 − 345 = 230 € vlastná daňová povinnosť → 343 / 221."},
+{c:10,t:"pk",q:"Úhrada vlastnej daňovej povinnosti DPH z bankového účtu.",md:["343"],d:["221"],e:"343 / 221. Pri nadmernom odpočte naopak: 221 / 343."},
+{c:10,t:"mc",q:"Do kedy sa podáva daňové priznanie k DPH a kontrolný výkaz?",o:["Do 25 dní po skončení zdaňovacieho obdobia","Do 31. marca nasledujúceho roka","Do 15. dňa v mesiaci","Do 10 dní od vystavenia faktúry"],a:0,e:"25 dní po skončení mesiaca alebo štvrťroka; v tej istej lehote sa daň aj platí."},
+{c:10,t:"pk",q:"NEPLATITEĽ DPH kúpi v hotovosti kancelárske potreby do spotreby za 123 € (vrátane DPH).",md:["501"],d:["211"],e:"Neplatiteľ účet 343 nepoužíva – DPH je súčasťou nákladu: 501 / 211 – 123 €."},
+{c:10,t:"mc",q:"Ktorá suma ide na účet 321 pri prijatej faktúre s DPH?",o:["Celková suma vrátane DPH","Len základ bez DPH","Len DPH","Základ mínus DPH"],a:0,e:"Záväzok (321) aj pohľadávka (311) sú vždy vrátane DPH. Náklady a tržby sú bez DPH."},
+// --- 11
+{c:11,t:"pk",q:"Mzdy: hrubá mzda zamestnanca (mzdový náklad).",md:["521"],d:["331"],e:"521 Mzdové náklady / 331 Zamestnanci."},
+{c:11,t:"pk",q:"Mzdy: poistné zamestnanca zrazené zo mzdy (sociálne + zdravotné).",md:["331"],d:["336"],e:"Zrážka znižuje záväzok voči zamestnancovi: 331 / 336."},
+{c:11,t:"pk",q:"Mzdy: poistné, ktoré platí zamestnávateľ navyše k hrubej mzde.",md:["524"],d:["336"],e:"524 Zákonné sociálne poistenie (náklad) / 336."},
+{c:11,t:"pk",q:"Mzdy: výplata čistej mzdy na účet zamestnanca.",md:["331"],d:["221"],e:"331 / 221. Po výplate je 331 nulový."},
+{c:11,t:"pk",q:"Mzdy: úhrada poistného Sociálnej poisťovni a zdravotným poisťovniam.",md:["336"],d:["221"],e:"336 / 221."},
+{c:11,t:"pk",q:"Mzdy: odvod preddavku dane zo mzdy daňovému úradu.",md:["342"],d:["221"],e:"342 / 221."},
+{c:11,t:"num",q:"Hrubá mzda 2 000 €, poistné zamestnanca 280 €, preddavok dane 170 €. Čistá mzda (€)?",a:1550,e:"2 000 − 280 − 170 = 1 550 €."},
+{c:11,t:"num",q:"Hrubá mzda 2 000 €, poistné zamestnávateľa 720 €. Celková cena práce (€)?",a:2720,e:"521 + 524 = 2 000 + 720 = 2 720 €."},
+// --- 12
+{c:12,t:"mc",q:"Čo patrí do obstarávacej ceny nakúpeného materiálu?",o:["Cena + náklady súvisiace s obstaraním (doprava, clo, provízie)","Len cena z faktúry","Cena + DPH u platiteľa DPH","Cena + skladovanie počas roka"],a:0,e:"Vedľajšie náklady obstarania sú súčasťou OC. DPH platiteľa nie (odpočíta si ju)."},
+{c:12,t:"pk",q:"Spôsob A: výdaj materiálu zo skladu do spotreby (výdajka).",md:["501"],d:["112"],e:"501 / 112."},
+{c:12,t:"pk",q:"Spôsob B: nákup materiálu na faktúru priamo do spotreby (bez DPH).",md:["501"],d:["321"],e:"Pri spôsobe B sa nakúpený materiál účtuje rovno do nákladov: 501 / 321."},
+{c:12,t:"pk",q:"Spôsob A: príjem materiálu na sklad z účtu obstarania (príjemka).",md:["112"],d:["111"],e:"112 Materiál na sklade / 111 Obstaranie materiálu."},
+{c:12,t:"pk",q:"Inventúra: manko na materiáli.",md:["549"],d:["112"],e:"549 Manká a škody / 112."},
+{c:12,t:"pk",q:"Inventúra: prebytok materiálu.",md:["112"],d:["648"],e:"112 / 648 Ostatné výnosy z hospodárskej činnosti."},
+{c:12,t:"pk",q:"Spôsob A: príjem hotových výrobkov vlastnej výroby na sklad.",md:["123"],d:["613"],e:"123 Výrobky / 613 Zmena stavu výrobkov."},
+{c:12,t:"pk",q:"Spôsob A: vyskladnenie predaných výrobkov.",md:["613"],d:["123"],e:"613 / 123. Tržba sa účtuje zvlášť: 311 / 601 + 343."},
+{c:12,t:"num",q:"Vyrobených 100 ks po 40 € vlastných nákladov, predaných 60 ks. Hodnota výrobkov na sklade (€)?",a:1600,e:"40 ks × 40 € = 1 600 € (KZ 123)."},
+// --- 13
+{c:13,t:"mc",q:"Od akej obstarávacej ceny je hmotný majetok dlhodobý (podľa zákona o dani z príjmov)?",o:["vyššia ako 1 700 € a použiteľnosť viac ako 1 rok","vyššia ako 2 400 €","vyššia ako 1 000 €","bez ohľadu na cenu"],a:0,e:"DHM > 1 700 €, DNM > 2 400 €, doba použiteľnosti > 1 rok. Firma si môže určiť nižší limit."},
+{c:13,t:"pk",q:"Faktúra za stroj (cena bez DPH) – obstaranie.",md:["042"],d:["321"],e:"042 Obstaranie DHM / 321."},
+{c:13,t:"pk",q:"Zaradenie stroja do používania (protokol).",md:["022"],d:["042"],e:"022 / 042."},
+{c:13,t:"num",q:"Stroj 20 000 € + doprava a montáž 1 000 € (bez DPH), DPH 23 % si firma odpočíta. Obstarávacia cena (€)?",a:21000,e:"Doprava a montáž sú súčasťou OC, DPH nie: 21 000 €."},
+{c:13,t:"num",q:"Stroj 21 000 €, rovnomerne 6 rokov. Mesačný odpis (€, na 2 desatinné miesta)?",a:291.67,tol:0.01,e:"21 000 / 6 = 3 500 € ročne, / 12 = 291,67 € mesačne → 551 / 082."},
+{c:13,t:"num",q:"Auto: obstarávacia cena 20 000 €, oprávky 12 000 €. Zostatková cena (€)?",a:8000,e:"ZC = OC − oprávky = 8 000 €."},
+{c:13,t:"pk",q:"Predaj auta – tržba (bez DPH) na faktúru.",md:["311"],d:["641"],e:"311 / 641 Tržby z predaja DNM a DHM (DPH zvlášť 311 / 343)."},
+{c:13,t:"pk",q:"Predaj auta – zostatková cena do nákladov.",md:["541"],d:["022"],e:"541 Zostatková cena predaného DNM a DHM / 022."},
+{c:13,t:"pk",q:"Vyradenie – oprávky k predanému alebo likvidovanému majetku.",md:["082"],d:["022"],e:"082 / 022."},
+// --- 14
+{c:14,t:"pk",q:"Odvod hotovosti z pokladnice na banku (VPD).",md:["261"],d:["211"],e:"261 Peniaze na ceste / 211."},
+{c:14,t:"pk",q:"Pripísanie odvedenej hotovosti na bankový účet (BV).",md:["221"],d:["261"],e:"221 / 261 – účet 261 sa vynuluje."},
+{c:14,t:"pk",q:"Zaplatili sme preddavok dodávateľovi z banky.",md:["314"],d:["221"],e:"314 Poskytnuté preddavky / 221."},
+{c:14,t:"pk",q:"Zúčtovanie poskytnutého preddavku s vyúčtovacou faktúrou.",md:["321"],d:["314"],e:"321 / 314."},
+{c:14,t:"pk",q:"Prijali sme preddavok od odberateľa na bankový účet.",md:["221"],d:["324"],e:"221 / 324 Prijaté preddavky."},
+{c:14,t:"pk",q:"Bankové poplatky podľa výpisu.",md:["568"],d:["221"],e:"568 Ostatné finančné náklady / 221."},
+{c:14,t:"pk",q:"Vyúčtovanie pracovnej cesty, na ktorú dostal zamestnanec preddavok.",md:["512"],d:["335"],e:"512 Cestovné / 335 Pohľadávky voči zamestnancom."},
+{c:14,t:"mc",q:"V decembri sme zaplatili nájomné na január – marec. Ktorý účet časového rozlíšenia?",o:["381 – Náklady budúcich období","383 – Výdavky budúcich období","384 – Výnosy budúcich období","385 – Príjmy budúcich období"],a:0,e:"Platím teraz, náklad patrí do budúceho roka → 381 / 221, v ďalšom roku 518 / 381."},
+{c:14,t:"pk",q:"Nájom za december sa zaplatí až v januári (suma známa zo zmluvy) – zápis k 31. 12.",md:["518"],d:["383"],e:"Náklad patrí do tohto roka, platí sa neskôr: 518 / 383."},
+{c:14,t:"pk",q:"Odberateľ zaplatil v decembri predplatné služieb na budúci rok – zápis v decembri.",md:["221"],d:["384"],e:"221 / 384 Výnosy budúcich období; v ďalšom roku 384 / 602."},
+{c:14,t:"pk",q:"Úroky za tento rok pripíše banka až v januári – zápis k 31. 12.",md:["385"],d:["662"],e:"385 Príjmy budúcich období / 662."},
+{c:14,t:"pk",q:"31. 12.: faktúra za decembrovú energiu ešte neprišla, sumu odhadujeme (dohadná položka).",md:["502"],d:["326"],e:"502 / 326; po prijatí faktúry 326 / 321."},
+{c:14,t:"mc",q:"Aký je rozdiel medzi 383 a dohadnou položkou 326?",o:["Pri 383 je suma známa, pri 326 len odhadnutá","Žiadny","383 je pre výnosy, 326 pre náklady","326 sa používa len pri DPH"],a:0,e:"383 – suma známa (napr. zo zmluvy); 326 – faktúra ešte neprišla a suma je odhad."}
+];
+Q.forEach((q,i)=>q.id=i);
+
+const LS="uctoTest_v1";
+function load(){try{return JSON.parse(localStorage.getItem(LS))||{}}catch(e){return {}}}
+function save(s){try{localStorage.setItem(LS,JSON.stringify(s))}catch(e){}}
+let store=load(); store.mist=store.mist||[];
+
+const tEl=document.getElementById("topics");
+for(const k in TOPICS){
+  const n=Q.filter(q=>q.c==k).length;
+  tEl.insertAdjacentHTML("beforeend",`<label><input type="checkbox" value="${k}" checked><span>${TOPICS[k]} <small>(${n})</small></span></label>`);
+}
+function allTopics(v){tEl.querySelectorAll("input").forEach(i=>i.checked=v)}
+function refreshMist(){const b=document.getElementById("btnMist");document.getElementById("nMist").textContent=store.mist.length;b.classList.toggle("hidden",!store.mist.length)}
+refreshMist();
+
+let list=[],idx=0,answered=false,results=[];
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function startTest(){
+  const sel=[...tEl.querySelectorAll("input:checked")].map(i=>+i.value);
+  if(!sel.length){alert("Vyberte aspoň jednu tému.");return}
+  let pool=Q.filter(q=>sel.includes(q.c));
+  if(document.getElementById("shuf").checked) shuffle(pool);
+  const n=+document.getElementById("cnt").value; if(n) pool=pool.slice(0,n);
+  run(pool);
+}
+function startMistakes(){run(shuffle(Q.filter(q=>store.mist.includes(q.id))))}
+function run(pool){list=pool;idx=0;results=[];show("quiz");render()}
+function show(id){["start","quiz","result"].forEach(x=>document.getElementById(x).classList.toggle("hidden",x!==id));window.scrollTo(0,0)}
+function topicName(c){return (CARDS[c]||("karta "+c))+" · "+TOPICS[c]}
+function render(){
+  const q=list[idx]; answered=false;
+  document.getElementById("bar").style.width=(idx/list.length*100)+"%";
+  document.getElementById("qno").textContent=`Otázka ${idx+1} / ${list.length}`;
+  document.getElementById("qtag").textContent=topicName(q.c);
+  const fb=document.getElementById("fb"); fb.className="fb"; fb.innerHTML="";
+  document.getElementById("btnCheck").classList.remove("hidden");
+  document.getElementById("btnNext").classList.add("hidden");
+  const body=document.getElementById("qbody");
+  if(q.t==="mc"){
+    document.getElementById("qtext").textContent=q.q;
+    const order=shuffle(q.o.map((_,i)=>i)); q._ord=order;
+    body.innerHTML='<div class="opts">'+order.map(i=>`<label><input type="radio" name="o" value="${i}"><span>${q.o[i]}</span></label>`).join("")+"</div>";
+  }else if(q.t==="pk"){
+    document.getElementById("qtext").innerHTML="Zaúčtujte: "+q.q;
+    body.innerHTML=`<div class="pk"><span><span class="lbl">Má dať (MD)</span><input type="text" id="imd" inputmode="tel" autocomplete="off" autocorrect="off" enterkeyhint="next"></span><span>/</span><span><span class="lbl">Dal (D)</span><input type="text" id="id" inputmode="tel" autocomplete="off" autocorrect="off" enterkeyhint="done"></span></div><div class="hint">Viac účtov na jednej strane oddeľte znamienkom + (napr. 112+343). Na iPhone je + pod klávesom „+*#“.</div>`;
+    setTimeout(()=>document.getElementById("imd").focus(),30);
+  }else{
+    document.getElementById("qtext").textContent=q.q;
+    body.innerHTML=`<div class="pk"><input type="text" id="inum" inputmode="decimal" autocomplete="off"> <span style="font-size:16px">€</span></div>`;
+    setTimeout(()=>document.getElementById("inum").focus(),30);
+  }
+}
+function accSet(s){return (s||"").split(/[^0-9]+/).filter(Boolean).sort().join("+")}
+function fmt(n){return n.toLocaleString("sk-SK",{maximumFractionDigits:2})}
+function check(){
+  if(answered) return;
+  const q=list[idx]; let ok=false, given="", correct="";
+  if(q.t==="mc"){
+    const r=document.querySelector('input[name=o]:checked'); if(!r){alert("Vyberte odpoveď.");return}
+    ok=+r.value===q.a; given=q.o[+r.value]; correct=q.o[q.a];
+    document.querySelectorAll(".opts label").forEach(l=>{const v=+l.querySelector("input").value; if(v===q.a) l.classList.add("ok"); else if(l.querySelector("input").checked) l.classList.add("bad"); l.querySelector("input").disabled=true});
+  }else if(q.t==="pk"){
+    const m=document.getElementById("imd").value, d=document.getElementById("id").value;
+    if(!m.trim()||!d.trim()){alert("Vyplňte MD aj D.");return}
+    ok=accSet(m)===[...q.md].sort().join("+") && accSet(d)===[...q.d].sort().join("+");
+    given=`${m} / ${d}`; correct=`${q.md.join(" + ")} / ${q.d.join(" + ")}`;
+  }else{
+    const v=parseFloat(document.getElementById("inum").value.replace(/\s/g,"").replace(",","."));
+    if(isNaN(v)){alert("Zadajte číslo.");return}
+    ok=Math.abs(v-q.a)<=(q.tol||0.005); given=fmt(v)+" €"; correct=fmt(q.a)+" €";
+  }
+  answered=true;
+  results.push({q,ok,given,correct});
+  if(ok) store.mist=store.mist.filter(x=>x!==q.id); else if(!store.mist.includes(q.id)) store.mist.push(q.id);
+  save(store);
+  const fb=document.getElementById("fb");
+  fb.className="fb "+(ok?"ok":"bad");
+  fb.innerHTML=`<b class="v">${ok?"✔ Správne":"✘ Nesprávne – správne: "+correct}</b>${q.e} <span class="tag">${topicName(q.c)}</span>`;
+  document.getElementById("btnCheck").classList.add("hidden");
+  document.getElementById("btnNext").classList.remove("hidden");
+  document.getElementById("btnNext").focus();
+  updScore();
+}
+function updScore(){const g=results.filter(r=>r.ok).length;document.getElementById("hscore").textContent=`${g} / ${results.length}`}
+function next(){idx++; if(idx>=list.length) finish(); else render()}
+function finish(){
+  show("result");
+  const n=results.length, g=results.filter(r=>r.ok).length, p=n?Math.round(g/n*100):0;
+  document.getElementById("rbig").textContent=`${p} %`;
+  const mark=p>=90?"výborne":p>=75?"dobre":p>=60?"dostatočne – zopakovať chybné témy":"treba sa vrátiť ku kartám";
+  document.getElementById("rtext").innerHTML=`Správne <b>${g}</b> z <b>${n}</b> zodpovedaných otázok – ${mark}.`;
+  const by={}; results.forEach(r=>{const k=r.q.c; by[k]=by[k]||[0,0]; by[k][1]++; if(r.ok) by[k][0]++});
+  document.getElementById("rtab").innerHTML="<tr><th>Téma</th><th>Správne</th></tr>"+Object.keys(by).map(k=>`<tr><td>${topicName(k)}</td><td class="r">${by[k][0]} / ${by[k][1]}</td></tr>`).join("");
+  const bad=results.filter(r=>!r.ok);
+  document.getElementById("btnRetry").classList.toggle("hidden",!bad.length);
+  document.getElementById("rmist").innerHTML=bad.length?"<h2>Chybné odpovede</h2>"+bad.map(r=>`<div class="mist"><b>${r.q.q}</b><br><span class="y">Vaša odpoveď: ${r.given}</span><br><span class="c">Správne: ${r.correct}</span><br><small>${r.q.e}</small></div>`).join(""):"";
+  document.getElementById("hscore").textContent=`${g} / ${n}`;
+  refreshMist();
+}
+function retryWrong(){run(shuffle(results.filter(r=>!r.ok).map(r=>r.q)))}
+function restart(){refreshMist();document.getElementById("hscore").textContent="—";show("start")}
+document.addEventListener("keydown",e=>{
+  if(e.key!=="Enter"||document.getElementById("quiz").classList.contains("hidden")) return;
+  e.preventDefault(); answered?next():check();
+});
+if("serviceWorker" in navigator && location.protocol.startsWith("http")){
+  window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+}
+</script>
+</body>
+</html>
